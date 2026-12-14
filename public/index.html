@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1224"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><title>Lanternwood</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#070b16;color:#f4ead8;font-family:Georgia,serif;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.screen{position:fixed;inset:0;display:flex;overflow:auto;padding:16px;background:radial-gradient(circle at 50% 30%,#3a2a20 0,#101a2e 45%,#05070e 100%);z-index:5;touch-action:pan-y}
+.card{margin:auto;width:min(360px,100%);text-align:center;display:flex;flex-direction:column;gap:10px}
+h1{font-size:clamp(32px,9vw,46px);letter-spacing:3px;color:#ffc56b;text-shadow:0 0 24px #ff8a2a99}
+p{font:14px/1.5 system-ui,sans-serif;color:#c9c4b8}
+input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid #6b5a44;background:#0c1220cc;color:#fff;font-size:16px;text-align:center;-webkit-user-select:text;user-select:text}
+button{font:bold 16px system-ui,sans-serif;padding:13px;border:0;border-radius:10px;background:#e8873a;color:#1b0f06;cursor:pointer}
+button.alt{background:#2b3a56;color:#f4ead8}button:disabled{opacity:.5}
+.row{display:flex;gap:8px}.row input{text-transform:uppercase;letter-spacing:4px}.row button{flex:0 0 100px}
+#code{font-size:46px;letter-spacing:10px;color:#fff;-webkit-user-select:all;user-select:all}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 30%,#000000e8 100%);z-index:1}
+#flash{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px #c0182a;opacity:0;transition:opacity .25s;z-index:2}#flash.on{opacity:1;transition:none}
+#hud{position:fixed;inset:0;z-index:3;font:13px system-ui,sans-serif;text-shadow:0 1px 3px #000}
+#touch{position:absolute;inset:0}
+#stick{position:absolute;display:none;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid #ffffff44;pointer-events:none}
+#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#ffffff66}
+.panel{position:absolute;pointer-events:none;background:#0a101caa;border:1px solid #ffffff1c;border-radius:12px;padding:8px 10px}
+#stats{left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));width:172px}
+#top{right:calc(8px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));text-align:right}
+.bar{display:flex;align-items:center;gap:6px;margin:3px 0}.bar i{flex:1;height:9px;background:#0008;border-radius:5px;overflow:hidden}.bar b{display:block;height:100%}
+#hp{background:#e2525c}#food{background:#e6a23c}#fuel{background:#ffd36a;box-shadow:0 0 8px #ffb02e}
+#hint{position:absolute;left:12px;right:12px;bottom:calc(200px + env(safe-area-inset-bottom));text-align:center;font-size:15px;pointer-events:none}
+#toast{position:absolute;left:8%;right:8%;top:26%;text-align:center;font:italic 20px Georgia,serif;opacity:0;transition:opacity .4s;pointer-events:none}#toast.show{opacity:1}
+#marks span{position:absolute;left:0;top:0;white-space:nowrap;pointer-events:none;font-size:12px}
+.btn{position:absolute;border-radius:50%;background:#0a101cbb;border:2px solid #ffffff44;color:#fff;font:bold 13px system-ui;padding:0;touch-action:none}
+#act{width:92px;height:92px;right:calc(18px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));background:#e8873acc;font-size:18px}
+#eat{width:62px;height:62px;right:calc(122px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom))}
+#open{width:62px;height:62px;right:calc(30px + env(safe-area-inset-right));bottom:calc(128px + env(safe-area-inset-bottom))}
+#mute{width:38px;height:38px;right:calc(8px + env(safe-area-inset-right));top:calc(64px + env(safe-area-inset-top))}
+.off{opacity:.4}
+#helpHud{width:38px;height:38px;right:calc(54px + env(safe-area-inset-right));top:calc(64px + env(safe-area-inset-top));font-size:17px}
+#keys{display:none}
+.pc #act,.pc #eat,.pc #light,.pc #open,.pc #stick{display:none!important}
+.pc #keys{display:flex;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);gap:6px;align-items:stretch;padding:8px 10px;background:#0a101cc4;border:1px solid #ffffff1f;border-radius:14px;backdrop-filter:blur(6px);white-space:nowrap}
+.key{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-width:58px;padding:4px 6px;background:none;border:0;border-radius:9px;color:#cfd6e6;font:11px system-ui;text-shadow:none}
+button.key{cursor:pointer}button.key:hover{background:#ffffff14}
+kbd{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 8px;border:1px solid #ffffff55;border-bottom-width:3px;border-radius:6px;background:#1b2540;color:#fff;font:600 13px system-ui;text-shadow:none}
+.wasd{display:flex;flex-direction:column;align-items:center;gap:2px}.wasd div{display:flex;gap:2px}.wasd kbd{min-width:21px;height:21px;padding:0 4px;font-size:11px}
+.key.on kbd{background:#e8873a;border-color:#ffd9ac;color:#1b0f06}.key.on{color:#fff}.key.off{opacity:.35}
+.pc #hint{bottom:112px}
+@media(max-width:760px){.pc #keys{gap:2px;padding:6px}.key{min-width:44px;padding:4px 2px}.key span{display:none}}
+#help{position:fixed;inset:0;z-index:9;display:flex;overflow:auto;padding:16px;background:#04060ce6;font:14px system-ui,sans-serif;touch-action:pan-y}
+#help .sheet{margin:auto;width:min(520px,100%);background:#101a2e;border:1px solid #ffffff22;border-radius:16px;padding:20px;text-align:center}
+#help h2{font:28px Georgia,serif;color:#ffc56b;letter-spacing:3px}#help h3{margin:14px 0 6px;font-size:13px;color:#ffc56b;text-align:left}
+#help table{width:100%;border-collapse:collapse;text-align:left}#help td{padding:6px 4px;border-top:1px solid #ffffff14;vertical-align:middle}#help td:first-child{width:45%}
+#help p{margin:12px 0;font-size:12px}#help button{min-width:160px}
+.pc #help .for-touch,body:not(.pc) #help .for-pc{display:none}
+#fog{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .4s}
+#hud{transition:opacity .3s}.cine #hud{opacity:0;pointer-events:none}.cine #fog{opacity:0}
+#bars{position:fixed;inset:0;z-index:6;pointer-events:none}#bars i{position:absolute;left:0;right:0;height:11%;background:#000;transition:transform .35s ease}
+#bars i:first-child{top:0;transform:translateY(-101%)}#bars i:nth-child(2){bottom:0;transform:translateY(101%)}.cine #bars i{transform:none}
+#bars b{position:absolute;left:0;right:0;bottom:16%;text-align:center;font:bold 30px Georgia,serif;letter-spacing:10px;color:#f4ead8;text-shadow:0 0 18px #ffb347;opacity:0}.cine #bars b{animation:hs 1.7s ease 1.5s both}
+@keyframes hs{0%{opacity:0;letter-spacing:22px}25%{opacity:1;letter-spacing:10px}100%{opacity:1}}
+#bars button{position:absolute;right:14px;bottom:2.5%;padding:6px 14px;font-size:13px;background:#ffffff22;color:#fff;opacity:0;pointer-events:none}.cine #bars button{opacity:1;pointer-events:auto}
+#grain{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.45;animation:g .5s steps(6) infinite}@keyframes g{0%{background-position:0 0}100%{background-position:311px 197px}}
+#scare{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:8;pointer-events:none;opacity:0}#scare.on{opacity:1;animation:s .09s infinite alternate}@keyframes s{from{transform:scale(1) rotate(-1deg)}to{transform:scale(1.18) rotate(1.5deg)}}
+#light{width:62px;height:62px;right:calc(122px + env(safe-area-inset-right));bottom:calc(96px + env(safe-area-inset-bottom))}#light.lit{background:#dfe9ff;color:#0b1224;box-shadow:0 0 18px #dfe9ff}
+#batt{background:#cfe0ff}
+#hidden{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 22% at center,transparent 40%,#000f 100%)}
+#note{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-1deg);width:min(340px,88%);background:#d9c9a0;color:#2a1c10;border-radius:4px;padding:22px;box-shadow:0 10px 40px #000;text-align:center}
+#note p{color:#2a1c10;font:italic 17px/1.6 Georgia,serif;text-shadow:none;margin-bottom:14px}#note button{padding:8px 20px}
+#craft{position:absolute;z-index:4;top:5%;bottom:5%;left:50%;transform:translateX(-50%);width:min(440px,94%);background:#0c1322f2;border:1px solid #ffffff22;border-radius:14px;display:flex;flex-direction:column;padding:10px}
+#craft .head{display:flex;justify-content:space-between;align-items:center;font:bold 15px system-ui}#craft .head button{padding:6px 12px}
+#list{overflow:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:6px;margin-top:8px}#list h3{font:bold 12px system-ui;color:#ffc56b;margin-top:4px}
+#list button{flex:none;text-align:left;background:#22304c;color:#f4ead8;padding:8px 10px;font-weight:400}#list small{display:block;font-size:12px;color:#b9c2d6}
+/* minimal controls: no fills, only thin outlines */
+.btn,#act,#light.lit{background:none;border:1px solid #ffffff55;text-shadow:0 1px 4px #000,0 0 2px #000;backdrop-filter:none}
+#act{border:2px solid #ffc56bcc;color:#ffd9ac}#light.lit{border-color:#dfe9ff;color:#dfe9ff;box-shadow:none}.btn:active{border-color:#fff}
+#stick{border:1px solid #ffffff33}#knob{background:none;border:1px solid #ffffff88}
+.pc #keys{background:none;border:0;backdrop-filter:none}
+kbd{background:none;border:1px solid #ffffff55;text-shadow:0 1px 4px #000}.key{text-shadow:0 1px 4px #000}button.key:hover{background:none}button.key:hover kbd{border-color:#fff}
+.key.on kbd{background:none;border-color:#ffc56b;color:#ffc56b}
+#intro{position:fixed;inset:0;z-index:8;background:#000}#introCv{width:100%;height:100%;display:block}
+#begin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}
+#intro button{background:none;border:1px solid #ffffff66;color:#f4ead8;border-radius:999px}#beginBtn{padding:12px 40px}
+#skipIntro{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));padding:7px 18px;font-size:13px}
+#caption{position:absolute;left:8%;right:8%;bottom:calc(9% + env(safe-area-inset-bottom));text-align:center;font:italic clamp(18px,3.4vw,26px)/1.5 Georgia,serif;color:#f4ead8;text-shadow:0 2px 8px #000;animation:cap 1s ease both}
+@keyframes cap{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style></head><body>
+<canvas id="c"></canvas><canvas id="fog"></canvas><div id="vignette"></div><div id="grain"></div><canvas id="scare"></canvas><div id="flash"></div>
+<div id="intro"><canvas id="introCv"></canvas><div id="begin"><h1>LANTERNWOOD</h1><button id="beginBtn">Begin</button></div><p id="caption" hidden></p><button id="skipIntro">Skip</button></div>
+<div id="menu" class="screen"><div class="card">
+<h1>LANTERNWOOD</h1><p>Find the four lost children, keep the Great Lantern burning, light the three shrines, and escape. 1 to 4 players.</p>
+<input id="name" type="text" maxlength="12" placeholder="Your name">
+<button id="host">Create online room</button>
+<div class="row"><input id="room" type="text" maxlength="5" placeholder="CODE" autocapitalize="characters"><button id="join" class="alt">Join</button></div>
+<button id="solo" class="alt">Play solo</button>
+<div class="row"><button id="story" class="alt" style="flex:1">Story</button><button id="helpMenu" class="alt" style="flex:1">Controls</button></div>
+<label><p><input id="quality" type="checkbox" checked> High quality graphics (untick if it lags)</p></label>
+<label><p><input id="jumps" type="checkbox" checked> Jump scares and flashing</p></label>
+<p id="status"></p>
+
+<p><b>The Hollow</b> guard the children. Shine your light on a mask and fire a crossbow for a headshot. <b>Rootlings</b> gnaw at your lantern. <b>Mire Hounds</b> hunt in the dark. <b>Mawmoths</b> swoop from above. <b>The Tall Quiet</b> cannot be hurt, only kept out by light. Freeze it with your torch beam, or hide. Headphones recommended.</p>
+</div></div>
+<div id="lobby" class="screen" hidden><div class="card"><p>Room code. Share it with your friends.</p><div id="code"></div><p id="roster"></p><button id="start">Start the night</button><p id="wait" hidden>Waiting for the host to start…</p></div></div>
+<div id="hud" hidden>
+<div id="touch"><div id="stick"><div id="knob"></div></div></div>
+<div id="marks"></div>
+<div id="stats" class="panel"><div class="bar">❤️<i><b id="hp"></b></i></div><div class="bar">🍖<i><b id="food"></b></i></div><div class="bar">🏮<i><b id="fuel"></b></i></div><div class="bar">🔦<i><b id="batt"></b></i></div><div>🪵 <span id="wood">0</span> &nbsp; 🫐 <span id="berry">0</span><br>🪨 <span id="stone">0</span> &nbsp; 🦷 <span id="fang">0</span></div></div>
+<div id="top" class="panel"><div id="when"></div><div id="goal"></div></div>
+<button id="mute" class="btn">🔊</button><button id="helpHud" class="btn">?</button><div id="keys"><div class="key"><div class="wasd"><kbd>W</kbd><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div></div><span>Move</span></div><div id="kRun" class="key"><kbd>Shift</kbd><span>Run</span></div><div id="kAct" class="key"><kbd>E</kbd><span>Act</span></div><button id="kLight" class="key" tabindex="-1"><kbd>R</kbd><span>Light</span></button><button id="kEat" class="key" tabindex="-1"><kbd>Q</kbd><span>Eat / heal</span></button><button id="kTrap" class="key" tabindex="-1"><kbd>F</kbd><span>Trap</span></button><button id="kCraft" class="key" tabindex="-1"><kbd>C</kbd><span>Craft</span></button><button id="kHelp" class="key" tabindex="-1"><kbd>H</kbd><span>Controls</span></button></div>
+<div id="hint"></div><div id="toast"></div>
+<button id="act" class="btn">ACT</button><button id="eat" class="btn">EAT</button><button id="open" class="btn">CRAFT</button><button id="light" class="btn">LIGHT</button>
+<div id="hidden" hidden></div>
+<div id="note" hidden><p id="noteText"></p><button id="noteClose">Close</button></div>
+<div id="craft" hidden><div class="head"><span>Workbench level <span id="level">1</span></span><button id="close">✕</button></div><div id="list"></div></div>
+</div>
+<div id="bars"><i></i><i></i><b>HEADSHOT</b><button id="skip">Skip</button></div>
+<div id="help" hidden><div class="sheet"><h2>Controls</h2><section class="for-pc"><h3>Keyboard and mouse</h3><table><tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows</td><td>Move</td></tr><tr><td><kbd>Shift</kbd></td><td>Run</td></tr><tr><td><kbd>E</kbd> <kbd>Space</kbd> or left click</td><td>Act: chop, mine, attack, open, read, hide, revive (hold)</td></tr><tr><td><kbd>R</kbd> or right click</td><td>Flashlight</td></tr><tr><td><kbd>Q</kbd></td><td>Eat or heal</td></tr><tr><td><kbd>C</kbd></td><td>Crafting menu</td></tr><tr><td><kbd>F</kbd></td><td>Place a spike trap</td></tr><tr><td><kbd>M</kbd></td><td>Sound on or off</td></tr><tr><td><kbd>H</kbd></td><td>This screen</td></tr><tr><td><kbd>Esc</kbd></td><td>Close a window</td></tr></table></section><section class="for-touch"><h3>Touch</h3><table><tr><td>Drag anywhere</td><td>Move. Push far to run</td></tr><tr><td>ACT</td><td>Chop, mine, attack, open, read, hide, revive (hold)</td></tr><tr><td>LIGHT</td><td>Flashlight</td></tr><tr><td>EAT</td><td>Eat or heal</td></tr><tr><td>CRAFT</td><td>Crafting menu, including traps</td></tr></table></section><p>Solo play pauses while this is open.</p><button id="helpClose">Got it</button></div></div>
+<div id="end" class="screen" hidden><div class="card"><h1 id="endTitle"></h1><p id="endText"></p><button id="again">Back to menu</button></div></div>
+<script src="config.js"></script><script src="app.js"></script></body></html>

@@ -1,0 +1,2 @@
+{"name":"Lanternwood","short_name":"Lanternwood","description":"Co-op survival horror in a foggy forest","start_url":"./","scope":"./","display":"fullscreen","orientation":"any","background_color":"#070b16","theme_color":"#0b1224",
+"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
