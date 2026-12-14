@@ -1,5 +1,5 @@
 // Sound design, synthesised live: positional effects, cave reverb, creature voices and a dread score.
-let ac,out,dry,wet,noiseBuf,wind,drone,droneFilter,fire,beat=0,chirp=0,creak=6,crackle=0,stepT=0,voiceT={};
+let ac,out,dry,wet,noiseBuf,wind,drone,droneFilter,fire,beat=0,pant=0,chirp=0,creak=6,crackle=0,stepT=0,voiceT={};
 export let muted=false;
 const files={};
 async function loadFiles(){try{const list=await(await fetch('audio/list.json',{cache:'no-store'})).json();
@@ -41,7 +41,12 @@ function hiss(to,dur,type,freq,vol,end,delay=0,q=1,attack=.005){
 function growl(to,base,dur,vol,rate){const t=ac.currentTime,o=ac.createOscillator(),l=ac.createOscillator(),lg=ac.createGain(),g=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(base,t);o.frequency.linearRampToValueAtTime(base*.7,t+dur);
   l.frequency.value=rate;lg.gain.value=base*.35;l.connect(lg).connect(o.frequency);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+dur*.25);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   o.connect(filt('lowpass',base*7,g,6));g.connect(to);o.start(t);l.start(t);o.stop(t+dur);l.stop(t+dur)}
+// everyday noises stay low so the forest can be heard
+const QUIET={chop:.22,fall:.3,mine:.25,build:.35,pick:.45,hit:.6,eat:.5,feed:.45,click:.6,die:.6,crate:.6};
+let lastBreak=0;
 export function sfx(type,vol=1,pan=0){
+  if(type==='chop'||type==='mine'){const n=performance.now();if(n-lastBreak<380)return;lastBreak=n}
+  vol*=QUIET[type]??1;
   if(vol<=.02||!ac)return;if(sample(type,bus(pan,.2),vol,['night','dawn','shrine','rescue','found','headshot','scare'].includes(type)?0:.07))return;
   const b=bus(pan),v=vol;
   switch(type){
@@ -72,26 +77,25 @@ export function sfx(type,vol=1,pan=0){
 // ambience: {night, danger 0..1, fire (distance), moving, fast, hidden, monsters:[{k,id,vol,pan}]}
 export function ambience(dt,a){
   if(!ac)return;const t=ac.currentTime,d=a.danger;
-  wind.gain.setTargetAtTime((a.night?.2:.08)+Math.sin(t*.23)*.04+Math.sin(t*.61)*.02,t,.6);
-  drone.gain.setTargetAtTime((a.night?.035:.008)+d*.11,t,.8);droneFilter.frequency.setTargetAtTime(130+d*700,t,.5);
-  const near=Math.max(0,1-a.fire/14);fire.gain.setTargetAtTime(near*.035,t,.2);
-  crackle-=dt;if(crackle<=0&&near>0){crackle=.04+Math.random()*.25;hiss(bus(0,.1),.02+Math.random()*.03,'highpass',1800+Math.random()*3000,near*(.1+Math.random()*.25))}
-  stepT-=dt;if(a.moving&&stepT<=0){stepT=a.fast?.27:.36;sample('step',bus(Math.random()*.3-.15,.15),.5,.12)||hiss(bus(Math.random()*.3-.15,.15),.09,'lowpass',500+Math.random()*500,.22,150)}
-  chirp-=dt;if(chirp<=0){chirp=a.night?1+Math.random()*3:2+Math.random()*5;const p=Math.random()*2-1,b=bus(p,.6);
-    if(a.night&&d<.3)for(let i=0;i<3;i++)tone(b,4100,.04,'sine',.02,0,i*.07);else if(!a.night){const f=900+Math.random()*900;tone(b,f,.2,'sine',.03,f*1.4)}}
-  creak-=dt;if(creak<=0){creak=(a.night?5:14)+Math.random()*9;const b=bus(Math.random()*2-1,1),q=Math.random();
+  wind.gain.setTargetAtTime((a.night?.09:.05)+Math.sin(t*.23)*.03+Math.sin(t*.61)*.015,t,.6);
+  drone.gain.setTargetAtTime((a.night?.03:.016)+d*.12,t,.8);droneFilter.frequency.setTargetAtTime(130+d*700,t,.5);
+  const near=Math.max(0,1-a.fire/14);fire.gain.setTargetAtTime(near*.02,t,.2);
+  crackle-=dt;if(crackle<=0&&near>0){crackle=.25+Math.random()*.7;hiss(bus(0,.1),.02+Math.random()*.03,'highpass',1800+Math.random()*3000,near*(.1+Math.random()*.25))}
+  stepT-=dt;if(a.moving&&stepT<=0){stepT=a.fast?.27:.36;sample('step',bus(Math.random()*.3-.15,.15),.22,.12)||hiss(bus(Math.random()*.3-.15,.15),.09,'lowpass',500+Math.random()*500,.22,150)}
+  creak-=dt;if(creak<=0){creak=(a.night?11:20)+Math.random()*14;const b=bus(Math.random()*2-1,1),q=Math.random();
     if(sample(q<.3?'branch':q<.55?'cry':a.night?(q<.75?'knock':'whisper'):'branch',b,.7,.12)){}
     else if(q<.3){hiss(b,.06,'bandpass',1400,.5);hiss(b,.12,'bandpass',800,.3,0,.09)}                       // snapped branch
     else if(q<.55){tone(b,620,1.6,'sine',.05,380,0,.4);tone(b,630,1.6,'sine',.035,370,.05,.4)}          // distant cry
     else if(q<.75&&a.night)for(let i=0;i<3;i++)tone(b,75,.16,'sine',.35,50,i*.34)                       // knocking
     else if(a.night){hiss(b,1.4,'bandpass',1900,.09,900,0,9,.6);hiss(b,.9,'bandpass',2600,.07,1500,.5,9,.3)} // whisper
   }
-  for(const m of a.monsters){if(m.vol<.08)continue;voiceT[m.id]=(voiceT[m.id]??Math.random()*2)-dt;if(voiceT[m.id]>0)continue;const b=bus(m.pan,.5),v=m.vol;
+  for(const m of a.monsters){if(m.vol<.08)continue;voiceT[m.id]=(voiceT[m.id]??Math.random()*3)-dt*.5;if(voiceT[m.id]>0)continue;const b=bus(m.pan,.5),v=m.vol;
     if(sample(m.k,b,v*.8,.1)){voiceT[m.id]=({hound:2,rootling:1.2,moth:.7,hollow:2.8,stilt:3.2}[m.k]||2)+Math.random()*(m.k==='moth'?.1:2)}
     else if(m.k==='hound'){voiceT[m.id]=1.8+Math.random()*2;growl(b,78,1,.3*v,23)}
     else if(m.k==='hollow'){voiceT[m.id]=2+Math.random()*3;for(let i=0;i<3;i++)growl(b,110-i*14,.35,.16*v,5)}
     else if(m.k==='rootling'){voiceT[m.id]=1+Math.random()*2;for(let i=0;i<4;i++)hiss(b,.035,'bandpass',2200+Math.random()*1200,.35*v,0,i*.06,6)}
     else if(m.k==='moth'){voiceT[m.id]=.7;for(let i=0;i<9;i++)hiss(b,.04,'lowpass',900,.2*v,0,i*.065)}
     else{voiceT[m.id]=2.6+Math.random()*2;growl(b,48,2,.45*v,7);hiss(b,.5,'bandpass',3200,.12*v,1800,.6,14)}}
+  if(a.winded){pant-=dt;if(pant<=0){pant=.8;const b=bus(0,.05);hiss(b,.3,'bandpass',900,.22,600,0,2,.1);hiss(b,.35,'bandpass',600,.16,350,.38,2,.08)}}
   if(d>0||a.hidden){beat-=dt;const k=Math.max(d,a.hidden?.5:0);if(beat<=0){beat=1.15-k*.75;const b=bus(0,.05);tone(b,62,.18,'sine',.7*k,38);tone(b,55,.18,'sine',.55*k,34,.19)}}
 }

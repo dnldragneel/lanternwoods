@@ -22,10 +22,10 @@ export function createScene(canvas,world,high){
   renderer.setPixelRatio(Math.min(devicePixelRatio,high?1.6:1));
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=high;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x8fa8a0,.02);scene.background=new THREE.Color(0x8fa8a0);
-  const camera=new THREE.PerspectiveCamera(55,1,.1,300);
+  const camera=new THREE.PerspectiveCamera(72,1,.08,300);
   let composer=null,bloom=null;
   if(high){composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.7,.6,.8);composer.addPass(bloom);composer.addPass(new OutputPass())}
-  const resize=()=>{renderer.setSize(innerWidth,innerHeight,false);composer&&composer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<innerHeight?70:55;camera.updateProjectionMatrix()};
+  const resize=()=>{renderer.setSize(innerWidth,innerHeight,false);composer&&composer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<innerHeight?82:72;camera.updateProjectionMatrix()};
   addEventListener('resize',resize);resize();
   const hemi=new THREE.HemisphereLight(0xbfd8ff,0x39452c,1.2);scene.add(hemi);
   const sun=new THREE.DirectionalLight(0xfff0d0,1.6);sun.position.set(20,40,10);scene.add(sun);
@@ -45,17 +45,17 @@ export function createScene(canvas,world,high){
    g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();const m=mesh(g,mat(0xffffff,{vertexColors:true}),0,0,0,scene);m.castShadow=false;m.receiveShadow=true}
 
   const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new V(),P=new V(),UP=new V(0,1,0);
-  const put=(im,i,x,y,z,rot,s)=>{M.compose(P.set(x,y,z),Q.setFromAxisAngle(UP,rot),S.setScalar(s));im.setMatrixAt(i,M)};
+  const put=(im,i,x,y,z,rot,s,tall=1)=>{M.compose(P.set(x,y,z),Q.setFromAxisAngle(UP,rot),S.set(s,s*tall,s));im.setMatrixAt(i,M)};
   const inst=(geo,m,n,shadow)=>{const im=new THREE.InstancedMesh(geo,m,n);im.castShadow=shadow&&high;im.receiveShadow=true;scene.add(im);return im};
   // pines
   const treeGeo=mergeGeometries([paint(cyl(.2,.34,2.2).translate(0,1.1,0),0x4a3524),paint(cone(1.7,2.4).translate(0,2.6,0),0x1f4a35),paint(cone(1.35,2.1).translate(0,3.8,0),0x27573b),paint(cone(.9,1.8).translate(0,4.95,0),0x316642)].map(g=>g.index?g.toNonIndexed():g));
   const vmat=vc,pineGeo=lib.pine?geoOf(lib.pine):treeGeo;
   const trees=inst(pineGeo,vmat,world.trees.length,true),stumps=inst(cyl(.3,.38,.5).translate(0,.25,0),mat(0x8a6a42),world.trees.length);
-  const gone=new Set();
-  const setTree=(i,cut)=>{const t=world.trees[i];put(trees,i,t.x,0,t.z,t.rot,cut?0:t.s);put(stumps,i,t.x,0,t.z,t.rot,cut?t.s:0);trees.instanceMatrix.needsUpdate=stumps.instanceMatrix.needsUpdate=true};
+  const gone=new Set(),TALL=1.75;
+  const setTree=(i,cut)=>{const t=world.trees[i];put(trees,i,t.x,0,t.z,t.rot,cut?0:t.s,TALL);put(stumps,i,t.x,0,t.z,t.rot,cut?t.s:0);trees.instanceMatrix.needsUpdate=stumps.instanceMatrix.needsUpdate=true};
   world.trees.forEach((_,i)=>setTree(i,false));
   // boundary wall of dark trees
-  {const n=520,im=inst(pineGeo,vmat,n);for(let i=0;i<n;i++){const side=i%4,t=r()*2-1,d=MAP+3+r()*22,x=side<2?t*(MAP+20):(side===2?d:-d),z=side<2?(side?d:-d):t*(MAP+20);put(im,i,x,0,z,r()*6,1.4+r())}}
+  {const n=520,im=inst(pineGeo,vmat,n);for(let i=0;i<n;i++){const side=i%4,t=r()*2-1,d=MAP+3+r()*22,x=side<2?t*(MAP+20):(side===2?d:-d),z=side<2?(side?d:-d):t*(MAP+20);put(im,i,x,0,z,r()*6,1.4+r(),TALL)}}
   // ground details
   const scatter=(geo,m,n,y,s0,s1)=>{const im=inst(geo,m,n);for(let i=0;i<n;i++){let x,z;do{x=(r()*2-1)*MAP;z=(r()*2-1)*MAP}while(Math.hypot(x,z)<6);put(im,i,x,y,z,r()*6,s0+r()*(s1-s0))}return im};
   scatter(mergeGeometries([0,1,2,3].map(i=>cone(.05,.5,3).translate(Math.cos(i*1.7)*.14,.2,Math.sin(i*1.7)*.14))),mat(0x6f8f48),high?3200:900,0,.6,1.5);
@@ -150,13 +150,16 @@ export function createScene(canvas,world,high){
   const wallMat=(alpha,drift,edge)=>new THREE.ShaderMaterial({uniforms:{...wallU,uA:{value:alpha},uD:{value:drift},uE:{value:edge}},transparent:true,depthWrite:false,side:THREE.DoubleSide,
     vertexShader:'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader:'uniform float uR,uT,uA,uD,uE;uniform vec3 uC;uniform sampler2D uMap;varying vec3 w;void main(){float n=texture2D(uMap,w.xz*.028+vec2(uT*uD,uT*uD*.6)).a;float n2=texture2D(uMap,w.xz*.011-vec2(uT*uD*.7,0.)).a;float d=length(w.xz)-uR-uE+(n-.5)*7.;float a=smoothstep(-2.5,3.5,d)*uA*(.75+.5*n2);gl_FragColor=vec4(uC*(.85+.5*n),clamp(a,0.,1.));\n#include <colorspace_fragment>\n}'});
-  const fogPlanes=[];
-  [[.4,.5,.012,0],[1.6,.55,-.009,.5],[3,.6,.007,1.2],[4.4,.7,-.006,2],[6,.85,.005,3]].forEach(([y,a,d,e],i)=>{const p=new THREE.Mesh(new THREE.PlaneGeometry(320,320).rotateX(-Math.PI/2),wallMat(a,d,e));p.position.y=y;p.renderOrder=2+i;p.frustumCulled=false;scene.add(p);fogPlanes.push(p)});
+  const fogPlanes=[[0,.55,.012],[2.5,.65,-.009],[6,.9,.006]].map(([e,a,d],i)=>{
+    const m=new THREE.ShaderMaterial({uniforms:{...wallU,uA:{value:a},uD:{value:d},uE:{value:e}},transparent:true,depthWrite:false,side:THREE.DoubleSide,
+      vertexShader:'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+      fragmentShader:'uniform float uR,uT,uA,uD,uE;uniform vec3 uC;uniform sampler2D uMap;varying vec3 w;void main(){float u=atan(w.z,w.x)*6.;float n=texture2D(uMap,vec2(u*.16+uT*uD,w.y*.07-uT*uD*.5+uE*.3)).a;float a=uA*(.6+n)*(1.-smoothstep(5.,13.,w.y+n*4.));gl_FragColor=vec4(uC*(.8+.5*n),clamp(a,0.,1.));\n#include <colorspace_fragment>\n}'});
+    const p=new THREE.Mesh(new THREE.CylinderGeometry(1,1,14,96,1,true),m);p.position.y=7;p.userData.e=e;p.renderOrder=2+(2-i);p.frustumCulled=false;scene.add(p);return p});
   // smooth pop-in, falling trees and monsters that fade away instead of vanishing
   const fx=[];const tween=(dur,fn,done)=>fx.push({t:0,dur,fn,done});
   const easeOut=k=>1-Math.pow(1-k,3),back=k=>1+2.7*Math.pow(k-1,3)+1.7*Math.pow(k-1,2);
-  function fell(i,me){const t=world.trees[i],o=new THREE.Mesh(pineGeo,vc);o.position.set(t.x,0,t.z);o.scale.setScalar(t.s);const dir=Math.atan2(t.x-me.x,t.z-me.z);o.rotation.order='YXZ';o.rotation.y=dir;scene.add(o);
-    tween(1.5,k=>{o.rotation.x=Math.min(1,k/.7)**2*1.52;if(k>.7)o.scale.setScalar(t.s*(1-(k-.7)/.3))},()=>scene.remove(o))}
+  function fell(i,me){const t=world.trees[i],o=new THREE.Mesh(pineGeo,vc);o.position.set(t.x,0,t.z);o.scale.set(t.s,t.s*TALL,t.s);const dir=Math.atan2(t.x-me.x,t.z-me.z);o.rotation.order='YXZ';o.rotation.y=dir;scene.add(o);
+    tween(1.5,k=>{o.rotation.x=Math.min(1,k/.7)**2*1.52;if(k>.7){const f=t.s*(1-(k-.7)/.3);o.scale.set(f,f*TALL,f)}},()=>scene.remove(o))}
   // headshot cutscene
   let cine=null;const CINE=2.8;
   function cutscene(tx,tz,px,pz){
@@ -191,7 +194,7 @@ export function createScene(canvas,world,high){
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));const p=new THREE.Points(g,new THREE.PointsMaterial({color,size:.18,map:dot,transparent:true,depthWrite:false}));p.frustumCulled=false;scene.add(p);bursts.push({p,v,t:.8})}
 
   const players=new Map(),mons=new Map(),traps=new Map();
-  const dayFog=new THREE.Color(0x56665f),duskFog=new THREE.Color(0x4a2226),nightFog=new THREE.Color(0x03050a),fogC=new THREE.Color(),tmp=new V(),look=new V();
+  const dayFog=new THREE.Color(0x222c2c),duskFog=new THREE.Color(0x241014),nightFog=new THREE.Color(0x010204),fogC=new THREE.Color(),tmp=new V(),look=new V();
   let dark=0,clock=0,shake=0;
   function sync(map,list,make,fn){const seen=new Set();for(const d of list){let o=map.get(d.id);if(!o){o=make(d);o.position.set(d.x,0,d.z);map.set(d.id,o)}seen.add(d.id);fn(o,d)}
     for(const[id,o]of map)if(!seen.has(id)){map.delete(id);const sc=o.scale.x;
@@ -202,39 +205,39 @@ export function createScene(canvas,world,high){
     const target=s.night?(left<6?left/6:1):(left<10?1-left/10:0);dark+=(target-dark)*Math.min(1,dt*.8);
     const dusk=Math.max(0,1-Math.abs(dark-.45)*2.4);
     fogC.copy(dayFog).lerp(nightFog,dark).lerp(duskFog,dusk*.6);scene.fog.color.copy(fogC);scene.background.copy(fogC);
-    scene.fog.density=(innerWidth<innerHeight?.028:.032)+.014*dark+Math.sin(clock*.2)*.002;
-    hemi.intensity=1.05-.82*dark;sun.intensity=1.2-.98*dark;sun.color.set(0xfff0d0).lerp(tmpC.set(0x6c86d8),dark);
+    scene.fog.density=.048+.022*dark+Math.sin(clock*.2)*.003;
+    hemi.intensity=.8-.62*dark;sun.intensity=.75-.6*dark;sun.color.set(0xfff0d0).lerp(tmpC.set(0x6c86d8),dark);
     renderer.toneMappingExposure=.98;bloom&&(bloom.strength=.22+.48*dark);
     stars.material.opacity=dark;flies.material.opacity=dark*(.6+.4*Math.sin(clock*3));
     flies.position.set(me.x+Math.sin(clock*.3)*2,Math.sin(clock)*.2,me.z+Math.cos(clock*.23)*2);
     stars.position.set(me.x,0,me.z);moon.position.set(me.x-60,55-(1-dark)*90,me.z-120);
-    for(const m of mists){const u=m.userData,w=(v,c)=>((v-c+30)%60+60)%60-30+c;m.position.set(w(u.ox+clock*.5,me.x),1,w(u.oz+Math.sin(clock*.1+u.p)*4,me.z));m.material.opacity=(.04+.07*dark)*(.7+.3*Math.sin(clock*.4+u.p))}
+    for(const m of mists){const u=m.userData,w=(v,c)=>((v-c+30)%60+60)%60-30+c;m.position.set(w(u.ox+clock*.5,me.x),1,w(u.oz+Math.sin(clock*.1+u.p)*4,me.z));m.material.opacity=(.025+.035*dark)*(.7+.3*Math.sin(clock*.4+u.p))}
     const k=Math.max(0,s.fire.fuel/100),R=lightRadius(s.fire),lit=s.fire.fuel>0?.45+k*.55+s.fire.level*.12:0;
     fireA.update(dt,lit);fireB.update(dt,lit);embers.update(dt,lit);
-    fireLight.intensity=lit*(20+44*dark)*(1+Math.sin(clock*11)*.07+Math.sin(clock*23)*.05);fireLight.distance=Math.max(1,R*2.3);
+    fireLight.intensity=lit*(13+26*dark)*(1+Math.sin(clock*11)*.07+Math.sin(clock*23)*.05);fireLight.distance=Math.max(1,R*2.3);
     ring.visible=R>0;ring.scale.set(R,1,R);ring.material.opacity=.05+.2*dark;
     shrines.forEach((o,i)=>{const p=s.shrines[i]/SHRINE_COST;o.f.update(dt,p>=1?1.5:p*.8);o.beam.visible=p>=1;o.l.intensity=p>=1?60:p*14;o.beam.rotation.y=clock});
     const cut=new Set(s.chopped);for(const i of cut)if(!gone.has(i)){gone.add(i);setTree(i,true);const t=world.trees[i];if(Math.hypot(t.x-me.x,t.z-me.z)<30)fell(i,me)}
-    wallU.uR.value+=(REVEAL[s.saved]-wallU.uR.value)*Math.min(1,dt*.9);wallU.uT.value=clock;wallU.uC.value.copy(fogC).lerp(tmpC.set(0x8796a8),.22-.14*dark);
+    wallU.uR.value+=(REVEAL[s.saved]-wallU.uR.value)*Math.min(1,dt*.9);wallU.uT.value=clock;for(const p of fogPlanes){const q=wallU.uR.value+p.userData.e;p.scale.set(q,1,q)}wallU.uC.value.copy(fogC).lerp(tmpC.set(0x8796a8),.22-.14*dark);
     kidMeshes.forEach((o,i)=>{const d=s.kids[i],px=o.g.position.x,pz=o.g.position.z,a=Math.min(1,dt*12);o.g.position.x+=(d.x-px)*a;o.g.position.z+=(d.z-pz)*a;
       const speed=Math.hypot(o.g.position.x-px,o.g.position.z-pz)/Math.max(dt,.001);o.g.rotation.y=turn(o.g.rotation.y,d.yaw,dt*10);
       o.u.animate(dt,{speed,swing:0,scared:!d.home&&!d.by,cheer:d.home&&Math.sin(clock*.9+i*1.7)>.8});o.lamp.visible=!d.home;o.lamp.position.y=1.6+Math.sin(clock*3+i)*.1});
     sync(traps,s.builds,d=>{const o=build(d);tween(.45,k=>o.scale.setScalar(Math.max(.01,back(k))));return o},(o,d)=>{const u=o.userData;u.crop&&u.crop.forEach((b,i)=>b.visible=i<d.stock);if(u.head)u.head.rotation.y=clock*1.5});
     const open=new Set(s.opened);crates.forEach((c,i)=>{const o=open.has(i);c.lid.position.set(0,o?.55:.82,o?-.55:0);c.lid.rotation.x=o?-1.3:0});
     notes.forEach((p,i)=>p.position.y=.66+Math.sin(clock*2+i)*.04);
-    beams.forEach((b,i)=>{const d=s.players[i],on=d&&d.light&&!d.dead&&!d.down,o=d&&players.get(d.id);b.c.visible=!!(on&&o);
+    beams.forEach((b,i)=>{const d=s.players[i],on=d&&d.light&&!d.dead&&!d.down,o=d&&players.get(d.id);b.c.visible=!!(on&&o)&&d.id!==meId;
       if(!on||!o){b.l.intensity=0;return}const yaw=d.id===meId?me.yaw:d.yaw,sx=Math.sin(yaw),sz=Math.cos(yaw),x=o.position.x,z=o.position.z;
-      const flicker=d.batt<20&&Math.random()<.25?.15:1;b.l.intensity=(60+90*dark)*flicker;b.l.position.set(x+sx*.3,1.7,z+sz*.3);b.l.target.position.set(x+sx*9,.3,z+sz*9);
+      const flicker=d.batt<20&&Math.random()<.25?.15:1;b.l.intensity=(d.id===meId?22+40*dark:60+90*dark)*flicker;if(d.id===meId){const cp=Math.cos(me.pitch),ey=eye(d);b.l.position.set(x-Math.cos(yaw)*.25,ey-.15,z+Math.sin(yaw)*.25);b.l.target.position.set(x+sx*cp*9,ey+Math.sin(me.pitch)*9,z+sz*cp*9)}else{b.l.position.set(x+sx*.3,1.7,z+sz*.3);b.l.target.position.set(x+sx*9,.3,z+sz*9)}
       b.c.position.set(x+sx*.5,1.4,z+sz*.5);b.c.lookAt(x+sx*9,.7,z+sz*9);b.c.material.opacity=.05*dark*flicker});
     for(const w of watchers){w.t-=dt;if(w.t<=0){w.t=w.g.visible?3+Math.random()*7:1.5+Math.random()*2.5;w.g.visible=!w.g.visible&&dark>.6;
-        if(w.g.visible){const a=-Math.random()*Math.PI,d=8+Math.random()*7;w.g.position.set(me.x+Math.cos(a)*d,.8+Math.random()*1.6,me.z+Math.sin(a)*d)}}
+        if(w.g.visible){const a=Math.random()*Math.PI*2,d=8+Math.random()*7;w.g.position.set(me.x+Math.cos(a)*d,.8+Math.random()*1.6,me.z+Math.sin(a)*d)}}
       if(w.g.visible){const x=w.g.position.x,z=w.g.position.z;if(Math.hypot(x-me.x,z-me.z)<6||Math.hypot(x,z)<R+2)w.g.visible=false;w.g.scale.y=Math.sin(clock*1.3+x)>.96?.1:1}}
     const mined=new Set(s.mined);rockMeshes.forEach((o,i)=>o.visible=!mined.has(i));
     sync(players,s.players,d=>camper(d.c),(o,d)=>{const u=o.userData,isMe=d.id===meId,x=isMe?me.x:d.x,z=isMe?me.z:d.z;
       const px=o.position.x,pz=o.position.z,a=isMe?1:Math.min(1,dt*14);o.position.x+=(x-px)*a;o.position.z+=(z-pz)*a;
       const speed=Math.min(8,Math.hypot(o.position.x-px,o.position.z-pz)/Math.max(dt,.001));o.rotation.y=turn(o.rotation.y,isMe?me.yaw:d.yaw,dt*14);
       const has=n=>d.gear.includes(n),aim=has('bow')&&d.light&&!d.down&&s.monsters.some(m=>m.k==='hollow'&&Math.hypot(m.x-x,m.z-z)<13);
-      u.animate(dt,{speed,swing:d.swing,down:d.down>0,aim});u.light.intensity=d.down?3:dark*(has('torch')?26:5);
+      u.animate(dt,{speed,swing:d.swing,down:d.down>0,aim});u.light.intensity=d.down?3:isMe?(has('torch')?8+22*dark:2+5*dark):dark*(has('torch')?26:5);if(isMe){u.light.position.set(0,2.2,.6);for(const c of o.children)if(!c.isLight)c.visible=false}
       const key=d.gear.join()+aim;if(u.key!==key){u.key=key;u.worn?.forEach(w=>w.removeFromParent());u.worn=[];
         const wear=(n,parent,px,py,pz,sc=1,ry=0,filter)=>{const m=model(n,parent,px,py,pz,filter);if(m){m.scale.setScalar(sc);m.rotation.y=ry;u.worn.push(m)}return m};
         wear(has('great')?'great':has('spear')?'spear':'axe',u.held,0,-.3,0,.8,-1.57);u.held.visible=!aim;
@@ -255,20 +258,42 @@ export function createScene(canvas,world,high){
       b.v.forEach((v,j)=>{v[1]-=12*dt;a.setXYZ(j,a.getX(j)+v[0]*dt,Math.max(.05,a.getY(j)+v[1]*dt),a.getZ(j)+v[2]*dt)});a.needsUpdate=true;b.p.material.opacity=Math.min(1,b.t*2);
       if(b.t<=0){scene.remove(b.p);b.p.geometry.dispose();b.p.material.dispose();bursts.splice(i,1)}}
     for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;const k=Math.min(1,f.t/f.dur);f.fn(k);if(k>=1){f.done&&f.done();fx.splice(i,1)}}
+    hands.visible=!cine;
     if(cine){playCine(dt);return}
-    const portrait=innerWidth<innerHeight;
-    const tall=s.monsters.some(m=>m.k==='stilt'&&Math.hypot(m.x-me.x,m.z-me.z)<15)?1:0;
-    tmp.set(me.x,(portrait?13.5:10.5)-dark*1.6+tall*2.5,me.z+(portrait?10.5:11)-dark*1.4+tall*3.5);
-    if(camera.position.lengthSq()===0)camera.position.copy(tmp);camera.position.lerp(tmp,Math.min(1,dt*7));
-    shake=Math.max(0,shake-dt*2);camera.position.x+=(Math.random()-.5)*shake;camera.position.y+=(Math.random()-.5)*shake;
-    camera.lookAt(look.set(me.x,1.2,me.z-1.5));
-    // keep trees between the camera and the player from hiding them
-    fade(me);
+    const p=s.players.find(p=>p.id===meId);if(!p)return;
+    const walked=Math.hypot(me.x-lastX,me.z-lastZ);lastX=me.x;lastZ=me.z;if(walked<1)bob+=walked*2.1;
+    const step=Math.min(1,walked/Math.max(dt,.001)/5),ey=eye(p);camY+=(ey-camY)*Math.min(1,dt*9);
+    shake=Math.max(0,shake-dt*2);
+    camera.position.set(me.x+(Math.random()-.5)*shake*.25,camY+Math.sin(bob*2)*.05*step+(Math.random()-.5)*shake*.25,me.z+(Math.random()-.5)*shake*.25);
+    const cp=Math.cos(me.pitch);camera.lookAt(look.set(camera.position.x+Math.sin(me.yaw)*cp,camera.position.y+Math.sin(me.pitch),camera.position.z+Math.cos(me.yaw)*cp));
+    drawHands(dt,p,step);
   }
-  const hidden=new Set();
-  function fade(me){let changed=false;world.trees.forEach((t,i)=>{const block=!gone.has(i)&&t.z>me.z+.3&&t.z<me.z+9&&Math.abs(t.x-me.x)<2.4;
-    if(block!==hidden.has(i)&&!gone.has(i)){changed=true;block?hidden.add(i):hidden.delete(i);M.compose(P.set(t.x,0,t.z),Q.setFromAxisAngle(UP,t.rot),S.set(block?t.s*.35:t.s,block?t.s*.3:t.s,block?t.s*.35:t.s));trees.setMatrixAt(i,M)}});
-    if(changed)trees.instanceMatrix.needsUpdate=true}
+  const eye=p=>p.down>0?.5:p.hidden?1:1.65;
+  let camY=1.65,lastX=0,lastZ=0,bob=0,swingT=1,wasSwing=0;
+  // what you see of yourself: the tool in your right hand, the torch in your left
+  scene.add(camera);const hands=new THREE.Group();camera.add(hands);
+  const skin=mat(0xb98a68),wood=mat(0x5a3f28),steel=mat(0x8d949c,{metalness:.6,roughness:.4});
+  const right=new THREE.Group(),bow=new THREE.Group(),left=new THREE.Group();hands.add(right,bow,left);right.scale.setScalar(.68);
+  const arm=(g,side)=>{const a=mesh(cyl(.05,.07,.45),mat(0x33404a),side*.04,-.2,.14,g);a.rotation.x=.9;mesh(box(.09,.09,.11),skin,0,0,0,g)};
+  arm(right,1);mesh(cyl(.028,.034,.72),wood,0,.22,0,right);
+  const axe=new THREE.Group(),spear=new THREE.Group();right.add(axe,spear);
+  mesh(box(.04,.17,.24),steel,0,.53,-.1,axe);mesh(box(.06,.09,.09),steel,0,.53,.04,axe);
+  mesh(cone(.055,.28,4),steel,0,.7,0,spear);mesh(box(.08,.04,.08),wood,0,.56,0,spear);
+  mesh(box(.09,.08,.6),wood,0,0,-.2,bow);mesh(box(.7,.04,.05),steel,0,.03,-.46,bow);mesh(box(.02,.02,.5),mat(0xdfe9ff),0,.07,-.22,bow);mesh(box(.09,.09,.11),skin,0,-.07,0,bow);
+  arm(left,-1);const torch=mesh(cyl(.045,.035,.26),mat(0x20242a,{metalness:.7}),0,.04,-.08,left);torch.rotation.x=-Math.PI/2;const lens=mesh(cyl(.04,.04,.02),glow(0xdfe9ff,1.5),0,.04,-.22,left);lens.rotation.x=-Math.PI/2;
+  hands.traverse(o=>{o.castShadow=false;o.receiveShadow=false});
+  function drawHands(dt,p,step){
+    hands.visible=!p.hidden&&!p.down&&!p.dead;
+    if(p.swing>wasSwing+.05)swingT=0;wasSwing=p.swing;swingT=Math.min(1,swingT+dt/.36);
+    const has=n=>p.gear.includes(n),aim=has('bow')&&p.light,sw=Math.sin(swingT*Math.PI),n=camera.aspect<1,
+      x=n?.2:.36,by=Math.sin(bob)*.012*step,bx=Math.cos(bob)*.015*step;
+    right.visible=!aim;bow.visible=aim;left.visible=p.light&&!aim;
+    spear.visible=has('spear')||has('great');axe.visible=!spear.visible;
+    right.position.set(x+bx-sw*.12,-.38+by+sw*.06,-.62-sw*.18);
+    if(spear.visible)right.rotation.set(-.5-sw*1,0,-.12);else right.rotation.set(-.25-sw*1.35,0,-.18+sw*.45);
+    bow.position.set(.08+bx,-.24+by,-.5+sw*.08);bow.rotation.set(sw*.12,0,0);
+    left.position.set(-x+bx,-.34-by,-.6);
+  }
   const tmpC=new THREE.Color();
   function turn(a,b,k){let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*Math.min(1,k)}
   const render=()=>composer?composer.render():renderer.render(scene,camera);

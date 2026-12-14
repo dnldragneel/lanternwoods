@@ -73,7 +73,7 @@ wss.on('connection',ws=>{
       const now=Date.now(),dt=Math.min(1,(now-c.last)/1000);
       // reject moves faster than a sprinting player could make (with slack for jittery networks)
       if(!p.down&&!p.dead&&Number.isFinite(d.x)&&Number.isFinite(d.z)&&Math.hypot(d.x-p.x,d.z-p.z)<=10*dt+1.5&&Math.hypot(d.x,d.z)<=room.sim.reveal+.5){p.x=d.x;p.z=d.z;p.yaw=+d.yaw||0;c.last=now}
-      p.act=!!d.act;p.light=!!d.light&&p.batt>0&&!p.hidden;if(d.eat)p.eat=true;
+      p.act=!!d.act;p.run=!!d.run;p.light=!!d.light&&p.batt>0&&!p.hidden;if(d.eat)p.eat=true;
     }
   });
   ws.on('close',()=>leave(ws));

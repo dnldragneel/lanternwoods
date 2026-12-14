@@ -83,7 +83,7 @@ export class Sim{
   add(id,name){
     const n=Object.keys(this.players).length;
     this.players[id]={id,name:String(name||'Camper').slice(0,12),c:n%4,x:Math.cos(n*1.6)*3.5,z:Math.sin(n*1.6)*3.5,yaw:0,hp:100,food:100,wood:0,stone:0,fang:0,berry:2,gear:[],bandage:0,stew:0,
-      down:0,dead:false,rev:0,cd:0,swing:0,act:false,eat:false,light:false,batt:100,hidden:false,wind:true};
+      down:0,dead:false,rev:0,cd:0,swing:0,act:false,eat:false,light:false,batt:100,hidden:false,wind:true,stam:100,winded:false,run:false};
   }
   ev(type,x,z,msg){this.events.push({type,x:+(x||0).toFixed(1),z:+(z||0).toFixed(1),msg})}
   spawn(kind){
@@ -124,11 +124,14 @@ export class Sim{
       if(p.light&&(p.batt<=0||p.hidden))p.light=false;
       if(Math.hypot(p.x,p.z)<R)p.batt=Math.min(100,p.batt+dt*12);else if(p.light)p.batt=Math.max(0,p.batt-dt*3.5);
       p.food=Math.max(0,p.food-dt*.55);
+      // stamina: running burns it, empty leaves you winded until it is back to a third
+      if(p.run&&!p.winded&&!p.hidden)p.stam=Math.max(0,p.stam-dt*22);else p.stam=Math.min(100,p.stam+dt*(p.hidden?18:11)*(p.food<25?.5:1));
+      if(p.stam<=0)p.winded=true;else if(p.stam>=35)p.winded=false;
       if(p.food<=0){p.hp-=dt*2;if(p.hp<=0)this.hurt(p,1)}
       else if(p.food>40&&Math.hypot(p.x,p.z)<R)p.hp=Math.min(100,p.hp+dt*2.5);
       if(p.eat){p.eat=false;
         if(p.bandage>0&&p.hp<60){p.bandage--;p.hp=Math.min(100,p.hp+45);this.ev('eat',p.x,p.z)}
-        else if(p.stew>0&&p.food<60){p.stew--;p.food=100;p.hp=Math.min(100,p.hp+15);this.ev('eat',p.x,p.z)}
+        else if(p.stew>0&&p.food<60){p.stew--;p.food=100;p.stam=100;p.winded=false;p.hp=Math.min(100,p.hp+15);this.ev('eat',p.x,p.z)}
         else if(p.berry>0){p.berry--;p.food=Math.min(100,p.food+28);p.hp=Math.min(100,p.hp+8);this.ev('eat',p.x,p.z)}}
       if(p.act&&p.cd<=0)this.action(p);
     }
@@ -179,6 +182,7 @@ export class Sim{
     else if(r[3]==='Supplies')p[id]++;
     this.ev('build',p.x,p.z);
   }
+  tire(p,n){p.stam=Math.max(0,p.stam-n);if(p.stam<=0)p.winded=true}
   action(p){
     const near=(o,d)=>Math.hypot(o.x-p.x,o.z-p.z)<d;
     if(p.hidden){p.cd=.6;p.hidden=false;this.ev('hide',p.x,p.z);return}
@@ -189,8 +193,8 @@ export class Sim{
     if(!m&&has(p,'bow')&&p.light)m=this.monsters.find(m=>m.k==='hollow'&&near(m,13)&&((m.x-p.x)*Math.sin(p.yaw)+(m.z-p.z)*Math.cos(p.yaw))>0.8*Math.hypot(m.x-p.x,m.z-p.z));
     if(!m&&has(p,'bow')){m=this.monsters.find(m=>m.k!=='stilt'&&near(m,11));shot=!!m}
     if(m&&has(p,'bow')&&m.k==='hollow'&&p.light){const dx=m.x-p.x,dz=m.z-p.z,d=Math.hypot(dx,dz)||1;
-      if(d<13&&(dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw))/d>.8){p.cd=1.2;p.swing=.3;p.yaw=Math.atan2(dx,dz);m.hp=0;m.gone=true;p.fang+=2;p.safe=3;this.ev('headshot',m.x,m.z,{id:p.id,px:p.x,pz:p.z});return}}
-    if(m){p.cd=shot?.9:.55;p.swing=.3;m.hp-=shot?22:dmg;m.flash=.2;m.stun=.35;const dx=m.x-p.x,dz=m.z-p.z,d=Math.hypot(dx,dz)||1;m.x+=dx/d;m.z+=dz/d;p.yaw=Math.atan2(dx,dz);
+      if(d<13&&(dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw))/d>.8){this.tire(p,12);p.cd=1.2;p.swing=.3;p.yaw=Math.atan2(dx,dz);m.hp=0;m.gone=true;p.fang+=2;p.safe=3;this.ev('headshot',m.x,m.z,{id:p.id,px:p.x,pz:p.z});return}}
+    if(m){p.cd=(shot?.9:.55)*(p.winded?1.8:1);this.tire(p,shot?9:13);p.swing=.3;m.hp-=shot?22:dmg;m.flash=.2;m.stun=.35;const dx=m.x-p.x,dz=m.z-p.z,d=Math.hypot(dx,dz)||1;m.x+=dx/d;m.z+=dz/d;p.yaw=Math.atan2(dx,dz);
       if(m.hp<=0){p.fang+=m.k==='rootling'?1:2}this.ev(shot?'shot':'hit',m.x,m.z);return}
     if(Math.hypot(p.x,p.z)<4.2&&p.wood>0){p.cd=.18;p.wood--;const f=this.fire;f.fuel=Math.min(100,f.fuel+7);f.fed++;
       const lv=Math.min(3,f.fed/25|0);if(lv>f.level){f.level=lv;this.ev('msg',0,0,'The Great Lantern grows brighter! (level '+(lv+1)+')')}this.ev('feed',0,0);return}
@@ -217,10 +221,10 @@ export class Sim{
     const bi=this.world.bushes.findIndex((b,i)=>!this.picked[i]&&near(b,2.4));
     if(bi>=0){p.cd=.5;p.swing=.3;p.berry+=bonus(2);this.picked[bi]=90;this.ev('pick',p.x,p.z);return}
     const ri=this.world.rocks.findIndex((b,i)=>!this.mined[i]&&near(b,2.3));
-    if(ri>=0){const o=this.world.rocks[ri];p.cd=.45;p.swing=.3;this.rockHp[ri]=(this.rockHp[ri]??3)-power;this.ev('mine',o.x,o.z);
+    if(ri>=0){const o=this.world.rocks[ri];p.cd=p.winded?.9:.45;this.tire(p,7);p.swing=.3;this.rockHp[ri]=(this.rockHp[ri]??3)-power;this.ev('mine',o.x,o.z);
       if(this.rockHp[ri]<=0){delete this.rockHp[ri];this.mined[ri]=90;p.stone+=bonus(4)}return}
     const ti=this.world.trees.findIndex((t,i)=>!this.chopped.has(i)&&near(t,.45*t.s+1.7));
-    if(ti>=0){const t=this.world.trees[ti];p.cd=.45;p.swing=.3;this.treeHp[ti]=(this.treeHp[ti]??3)-power;this.ev('chop',t.x,t.z);
+    if(ti>=0){const t=this.world.trees[ti];p.cd=p.winded?.9:.45;this.tire(p,7);p.swing=.3;this.treeHp[ti]=(this.treeHp[ti]??3)-power;this.ev('chop',t.x,t.z);
       if(this.treeHp[ti]<=0){this.chopped.add(ti);p.wood+=bonus(4);this.ev('fall',t.x,t.z)}return}
     p.cd=.4;p.swing=.3;
   }
@@ -264,7 +268,7 @@ export class Sim{
     const r=v=>Math.round(v*100)/100;
     const s={t:'s',time:r(this.time),day:this.day,night:this.night,over:this.over,fire:{fuel:r(this.fire.fuel),level:this.fire.level},shrines:this.shrines,
       chopped:[...this.chopped],picked:Object.keys(this.picked).map(Number),builds:this.builds.map(b=>({id:b.id,k:b.k,x:r(b.x),z:r(b.z),yaw:r(b.yaw),stock:b.stock})),bench:this.bench,mined:Object.keys(this.mined).map(Number),opened:[...this.opened],
-      players:Object.values(this.players).map(p=>({id:p.id,name:p.name,c:p.c,x:r(p.x),z:r(p.z),yaw:r(p.yaw),hp:r(p.hp),food:r(p.food),wood:p.wood,stone:p.stone,fang:p.fang,berry:p.berry,gear:p.gear,bandage:p.bandage,stew:p.stew,down:r(p.down),dead:p.dead,rev:r(p.rev),swing:r(p.swing),light:p.light,batt:r(p.batt),hidden:p.hidden})),
+      players:Object.values(this.players).map(p=>({id:p.id,name:p.name,c:p.c,x:r(p.x),z:r(p.z),yaw:r(p.yaw),hp:r(p.hp),food:r(p.food),wood:p.wood,stone:p.stone,fang:p.fang,berry:p.berry,gear:p.gear,bandage:p.bandage,stew:p.stew,down:r(p.down),dead:p.dead,rev:r(p.rev),swing:r(p.swing),light:p.light,batt:r(p.batt),hidden:p.hidden,stam:r(p.stam),winded:p.winded})),
       monsters:this.monsters.map(m=>({id:m.id,k:m.k,x:r(m.x),z:r(m.z),yaw:r(m.yaw),flash:r(m.flash),bite:m.bite||0})),saved:this.saved,kids:this.kids.map(k=>({x:r(k.x),z:r(k.z),yaw:r(k.yaw),by:k.by,home:k.home})),events:this.events};
     this.events=[];return s;
   }
